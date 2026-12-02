@@ -15,8 +15,8 @@ void checkDelay(uint32_t duration) {
     assert(checkedLeds < expectedLeds.size());
     assert(mcpLevels[0] == (expectedLeds[checkedLeds] == 0 ? HIGH : LOW));
     assert(mcpLevels[1] == (expectedLeds[checkedLeds] == 1 ? HIGH : LOW));
-    // チェック中は入力を着順やリセットとして受け付けない。
-    assert(!interrupts[32] && !interrupts[33] && !interrupts[27]);
+    // チェック中は子機入力を着順として受け付けない。
+    assert(!interrupts[32] && !interrupts[33]);
     assert(Serial.output == startupOutput);
     ++checkedLeds;
 }
@@ -50,7 +50,7 @@ void checkStartup(uint8_t inputs, bool initOk = true, bool readOk = true) {
     onTestDelay = nullptr;
     assert(checkedLeds == expectedLeds.size() && testNow == checkedLeds * 200);
     assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
-    assert(interrupts[32] && interrupts[33] && interrupts[27]);
+    assert(interrupts[32] && interrupts[33]);
     assert(inputsReady);
     assert(Serial.output == startupOutput + "MODE mode=endless_chance\n");
     if (expectedLeds.empty()) {

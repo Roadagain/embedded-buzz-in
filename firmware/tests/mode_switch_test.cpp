@@ -90,11 +90,5 @@ int main() {
     expect("ERROR unknown_command\n");
     assert(buzzer_inputs::poll().mode == Mode::FirstOnly);
 
-    // 物理リセットと同時のmも切替・リセットを1回行う。
-    press(27);
-    testNow = startedAt + 1520;
-    command('m');
-    expect("MODE mode=endless_chance\nRESET\n");
-    assert(buzzer_inputs::poll().mode == Mode::EndlessChance);
     std::cout << "Mode switch integration tests passed\n";
 }

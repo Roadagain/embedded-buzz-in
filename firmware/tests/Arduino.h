@@ -21,7 +21,7 @@ using portMUX_TYPE = int;
 #define portEXIT_CRITICAL_ISR(mux) ((void)(mux))
 
 inline uint32_t testNow = 0;
-// 未操作の子機入力はプルアップされている。LOWを設定すれば起動時押下も模擬できる。
+// 未操作の子機入力はプルアップされている。LOWを設定すれば起動時から押されている状態も模擬できる。
 inline auto levels = [] {
     std::array<int, 40> values{};
     values.fill(HIGH);

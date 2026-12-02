@@ -35,7 +35,7 @@ void setup() {
     }
 
     continuity_inputs::begin();
-    // 起動時に導通確認できた子機だけ点灯する。入力割り込みは終了後に登録する。
+    // 起動時に導通を確認できた子機のLEDだけを点灯する。点灯チェック終了後に入力割り込みを登録する。
     for (uint8_t child = 0; child < buzzer_inputs::CHILD_COUNT; ++child) {
         if (!continuity_inputs::isConnected(child)) continue;
         if (!led_outputs::set(child == 0, child == 1)) {
@@ -101,7 +101,7 @@ void loop() {
     const Child first = ranking.order[0].child;
     const Child second = input.mode == Mode::EndlessChance ? ranking.order[1].child : Child::None;
 
-    // 元の2着は点灯を維持し、1秒後に点滅開始・後続の点灯を行う。
+    // 元の2着は点灯を維持し、1秒後に点滅を開始して後続のLEDを点灯する。
     if (wrongTransition && now - wrongAt >= WRONG_TRANSITION_MS) {
         wrongTransition = false;
         firstPressedAt = wrongAt + WRONG_TRANSITION_MS;
