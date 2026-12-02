@@ -25,7 +25,7 @@ struct ContinuityState {
 ContinuityState continuityStates[buzzer_inputs::CHILD_COUNT];
 static_assert(sizeof(CONTINUITY_PINS) / sizeof(CONTINUITY_PINS[0]) == buzzer_inputs::CHILD_COUNT,
               "Each child needs a continuity pin");
-// MCP23017、BANK=0のレジスタ。
+// MCP23017のBANK=0のレジスタ。
 constexpr uint8_t IODIRA = 0x00;
 constexpr uint8_t IODIRB = 0x01;
 constexpr uint8_t IPOLA = 0x02;
@@ -56,7 +56,7 @@ bool writeRegister(uint8_t reg, uint8_t value) {
 }
 
 bool readInputs(uint8_t& inputs) {
-    // 転送失敗をLOW（導通あり）と誤判定しない。
+    // 転送に失敗した場合にLOW（導通あり）と誤判定しない。
     const uint8_t reg = GPIOA;
     return device.write_then_read(&reg, 1, &inputs, 1);
 }

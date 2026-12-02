@@ -67,7 +67,7 @@ int main() {
     const unsigned writes = mcpWriteCount;
     loop();
     loop();
-    assert(mcpWriteCount == writes);  // 同じ状態を毎loop送信しない。
+    assert(mcpWriteCount == writes);  // 同じ状態をloopのたびに送信しない。
     assert(led_outputs::set(true, false));
     assert(mcpLevels[0] == HIGH && mcpLevels[1] == LOW);
     assert(led_outputs::set(false, true));
@@ -76,7 +76,7 @@ int main() {
     mcpWriteResult = false;
     assert(!led_outputs::set(true, true));
     mcpWriteResult = true;
-    // 失敗前と同じ要求でも、途中まで書けた可能性があるので再送が必要。
+    // 失敗前と同じ要求でも、途中まで書き込まれた可能性があるので再送が必要。
     assert(led_outputs::set(false, true));
     assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
     assert(led_outputs::set(false, false));

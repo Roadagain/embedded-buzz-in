@@ -52,7 +52,7 @@ int main() {
     press(32);
     expectCount(1);
 
-    // リセットは進行中の解放確認の時刻も変更しない。
+    // リセットしても、進行中の解放確認の開始時刻は変更しない。
     fresh();
     press(32);
     release(32);
@@ -80,7 +80,7 @@ int main() {
     expectCount(1);
 
     // 解放済みでも回答待ちの間は追加登録しない。
-    // 無視された押下も、次回は改めて解放を必要とする。
+    // 無視された押下も次回は改めて解放を必要とする。
     fresh();
     press(32);
     release(32);
@@ -111,7 +111,7 @@ int main() {
         assert(result.ranking.count == 1 && result.ranking.order[0].elapsedMs == 20);
     }
 
-    // 起動時から押されていた子機も、一度安定して離すまで受付禁止。
+    // 起動時から押されていた子機も一度安定して離すまで受け付けない。
     fresh();
     levels[32] = LOW;
     begin();

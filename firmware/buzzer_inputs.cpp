@@ -42,7 +42,7 @@ private:
             portEXIT_CRITICAL_ISR(&buttonMux);
             return;
         }
-        // 次の立ち下がりで解放時間を確認する。loop()の実行間隔に依存させない。
+        // 次の立ち下がりで解放時間を確認し、loop()の実行間隔に依存させない。
         const bool ready = button.ready_ ||
                            (button.released_ &&
                             static_cast<uint32_t>(now - button.releasedAtMs_) >= RELEASE_STABLE_MS);
@@ -73,7 +73,7 @@ private:
 
     const uint8_t pin_;
     const Child child_;
-    // 着順の消去・不正解では初期化せず、物理的な解放確認を維持する。
+    // 着順の消去時や不正解時には初期化せず、ボタンの解放確認を維持する。
     bool ready_ = false;
     bool released_ = false;
     uint32_t releasedAtMs_ = 0;
@@ -117,7 +117,7 @@ Snapshot poll(Command command) {
         waiting.head = (waiting.head + 1) % CHILD_COUNT;
         --waiting.count;
     }
-    // 外部にはリングの位置を見せず、先頭から着順に並べたコピーを返す。
+    // リングバッファ内の位置は外部に公開せず、先頭から着順に並べたコピーを返す。
     Ranking snapshot{};
     snapshot.count = waiting.count;
     for (uint8_t i = 0; i < waiting.count; ++i) {

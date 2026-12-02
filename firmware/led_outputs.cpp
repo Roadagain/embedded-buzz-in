@@ -14,7 +14,7 @@ constexpr uint8_t ADDRESS = 0x20;
 constexpr uint8_t CHILD_ONE = 1U << 0;
 constexpr uint8_t CHILD_TWO = 1U << 1;
 
-// MCP23017、BANK=0のレジスタ。転送結果を返すBusIOで通信エラーを検出する。
+// MCP23017のBANK=0のレジスタ。BusIOが返す転送結果で通信エラーを検出する。
 constexpr uint8_t IODIRA = 0x00;
 constexpr uint8_t IODIRB = 0x01;
 constexpr uint8_t GPINTENA = 0x04;
@@ -72,7 +72,7 @@ bool set(bool childOne, bool childTwo) {
         return true;
     }
     if (!writeRegister(OLATA, output)) {
-        // 失敗が返ってもラッチが書き換わった可能性があるため、旧状態への復帰も再送する。
+        // 書き込みが失敗してもラッチが書き換わった可能性があるため、旧状態に戻す場合も再送する。
         outputKnown = false;
         return false;
     }
