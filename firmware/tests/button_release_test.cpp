@@ -10,12 +10,10 @@ void fresh(uint32_t now = 100) {
     testNow = now;
     levels[32] = HIGH;
     levels[33] = HIGH;
-    levels[27] = HIGH;
     begin();
     if (poll().mode != Mode::EndlessChance) poll(Command::ToggleMode);
     poll(Command::Reset);
     assert(interruptModes[32] == CHANGE && interruptModes[33] == CHANGE);
-    assert(interruptModes[27] == FALLING);
 }
 
 void press(uint8_t pin) { setInputLevel(pin, LOW); }
@@ -112,15 +110,6 @@ int main() {
         result = poll();
         assert(result.ranking.count == 1 && result.ranking.order[0].elapsedMs == 20);
     }
-
-    // 物理リセットでも押しっぱなしの子機を再登録しない。
-    fresh();
-    press(32);
-    press(27);
-    testNow += 20;
-    assert(poll().resetNeeded);
-    interrupts[32](contexts[32]);
-    expectCount(0);
 
     // 起動時から押されていた子機も、一度安定して離すまで受付禁止。
     fresh();

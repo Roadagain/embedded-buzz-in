@@ -9,7 +9,7 @@ void expectStopped(const std::string& error, const std::string& continuity = "")
     const std::string expected = "BOOT\n" + continuity + error + "\n";
     assert(Serial.output == expected);
     assert(!inputsReady);
-    assert(!interrupts[32] && !interrupts[33] && !interrupts[27]);
+    assert(!interrupts[32] && !interrupts[33]);
     const uint32_t before = testNow;
     loop();
     assert(testNow == before + 10);

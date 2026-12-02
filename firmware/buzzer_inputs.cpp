@@ -79,44 +79,9 @@ private:
     uint32_t releasedAtMs_ = 0;
 };
 
-class ResetButton {
-public:
-    explicit ResetButton(uint8_t pin) : pin_(pin) {}
-
-    void begin() {
-        pinMode(pin_, INPUT_PULLUP);
-        attachInterruptArg(pin_, onFalling, this, FALLING);
-    }
-
-    bool takePress() {
-        if (!pendingPress_ || static_cast<uint32_t>(millis()) - fellAt_ < DEBOUNCE_MS) {
-            return false;
-        }
-
-        pendingPress_ = false;
-        return digitalRead(pin_) == LOW;
-    }
-
-private:
-    static constexpr uint32_t DEBOUNCE_MS = 20;
-
-    static void ARDUINO_ISR_ATTR onFalling(void* context) {
-        auto& button = *static_cast<ResetButton*>(context);
-        portENTER_CRITICAL_ISR(&buttonMux);
-        button.pendingPress_ = true;
-        button.fellAt_ = millis();
-        portEXIT_CRITICAL_ISR(&buttonMux);
-    }
-
-    const uint8_t pin_;
-    bool pendingPress_ = false;
-    uint32_t fellAt_ = 0;
-};
-
 // MCP23017のI²C（GPIO25/26）とともに3V3側のヘッダーへまとめる。
 Button childOne(32, Child::One);
 Button childTwo(33, Child::Two);
-ResetButton resetButton(27);
 
 }  // 無名名前空間
 
@@ -125,25 +90,23 @@ void begin() {
     resetAtMs = millis();
     childOne.begin();
     childTwo.begin();
-    resetButton.begin();
 }
 
 Snapshot poll(Command command) {
     // 判定・リセット・着順の読み取りを、子機の割り込みと競合しないように行う。
     portENTER_CRITICAL(&buttonMux);
-    const bool buttonPressed = resetButton.takePress();
     const bool modeChanged = command == Command::ToggleMode;
     if (modeChanged) {
         mode = mode == Mode::EndlessChance ? Mode::FirstOnly : Mode::EndlessChance;
     }
-    // 物理リセットを優先し、判定対象の確定と着順の更新を同じ排他区間で行う。
-    const Child correctChild = !buttonPressed && command == Command::Correct && waiting.count > 0
+    // 判定対象の確定と着順の更新を同じ排他区間で行う。
+    const Child correctChild = command == Command::Correct && waiting.count > 0
                                    ? waiting.entries[waiting.head].child
                                    : Child::None;
-    const Child wrongChild = !buttonPressed && command == Command::Wrong && waiting.count > 0
+    const Child wrongChild = command == Command::Wrong && waiting.count > 0
                                  ? waiting.entries[waiting.head].child
                                  : Child::None;
-    const bool resetNeeded = buttonPressed || modeChanged || command == Command::Reset ||
+    const bool resetNeeded = modeChanged || command == Command::Reset ||
                               correctChild != Child::None ||
                               (wrongChild != Child::None && mode == Mode::FirstOnly);
     if (resetNeeded) {
