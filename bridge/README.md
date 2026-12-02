@@ -1,6 +1,6 @@
 # HTTP・シリアル中継
 
-Stream DeckからのHTTP GETを、ESP32へのUSBシリアルコマンドに変換します。通信速度は115200 bps、HTTPの待ち受け先は `127.0.0.1:58912` です。Stream DeckとESP32は同じPCに接続してください。
+Stream DeckからのHTTP POSTを、ESP32へのUSBシリアルコマンドに変換します。通信速度は115200 bps、HTTPの待ち受け先は `127.0.0.1:58912` です。Stream DeckとESP32は同じPCに接続してください。
 
 以下の手順はmacOS向けです。Python 3.9.6で動作確認しています。効果音にはmacOS標準の `afplay` を使います。
 
@@ -67,7 +67,7 @@ afplay /System/Library/Sounds/Glass.aiff
 
 ## Stream Deckの設定
 
-標準の「システム → Webサイト（Website）」を4つのキーに割り当てます。各キーで「GET request in background（バックグラウンドでGETリクエスト）」を有効にしてください。
+HTTPのPOST送信に対応したStream Deckアクションを4つのキーに割り当て、以下のURLとメソッド `POST` を設定してください。リクエストボディは不要です。従来のバックグラウンドGETの設定は、POST送信に切り替えてください。
 
 | キー | URL | 送信する文字 | 動作 |
 | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ afplay /System/Library/Sounds/Glass.aiff
 | 不正解 | `http://127.0.0.1:58912/wrong` | `x` | エンドレスチャンスでは繰り上げ、1着のみでは全リセット |
 | モード切替 | `http://127.0.0.1:58912/toggle-mode` | `m` | モードを切り替えて全リセット |
 
-URLには必ず `http://` を含めてください。末尾の `/` やクエリ文字列は付けません。バックグラウンドGETを使うと、ブラウザを開かずに操作できます。
+URLには必ず `http://` を含めてください。末尾の `/` やクエリ文字列は付けません。操作URLへのGETは405を返し、コマンドを送信しません。状態確認の `/status` と `/mode` は引き続きGETを使います。
 
 同じキーを2回押すと2回送信します。特に不正解の連打では次の回答者まで外れるので、1回ずつ操作してください。モード切替も押すたびに切り替わり、2回押すと元のモードに戻ります。
 
@@ -85,10 +85,10 @@ URLには必ず `http://` を含めてください。末尾の `/` やクエリ�
 別のターミナルから、確認したい操作を1つずつ実行できます。
 
 ```sh
-curl -i http://127.0.0.1:58912/reset
-curl -i http://127.0.0.1:58912/correct
-curl -i http://127.0.0.1:58912/wrong
-curl -i http://127.0.0.1:58912/toggle-mode
+curl -i -X POST http://127.0.0.1:58912/reset
+curl -i -X POST http://127.0.0.1:58912/correct
+curl -i -X POST http://127.0.0.1:58912/wrong
+curl -i -X POST http://127.0.0.1:58912/toggle-mode
 ```
 
 | 操作URLの応答 | 意味 |
@@ -96,7 +96,8 @@ curl -i http://127.0.0.1:58912/toggle-mode
 | 202 Accepted | シリアルへの書き込みが完了した。ESP32での実行結果は未確認 |
 | 503 Service Unavailable | シリアル未接続、送信失敗、または待機中に接続が切り替わった |
 | 404 Not Found | 未定義のURL |
-| 501 Not Implemented | GET以外の未対応メソッド |
+| 405 Method Not Allowed | 操作URLへのGET、または状態確認URLへのPOST（`Allow` ヘッダーで対応メソッドを通知） |
+| 501 Not Implemented | GET・POST以外の未対応メソッド |
 
 `TX r`・`TX o`・`TX x`・`TX m` が送信ログ、`RX ...` がESP32からの受信ログです。実行結果は `RX RESET`、`RX JUDGE result=correct ...`、`RX JUDGE result=wrong ...` で確認します。回答者がいない状態で正解・不正解を操作すると、HTTPは202でもESP32から `RX ERROR no_answerer` が返ります。
 
@@ -162,6 +163,7 @@ curl -i http://127.0.0.1:58912/status
 | 症状 | 確認すること |
 | --- | --- |
 | Stream Deckを押してもHTTPログが出ない | URLの `http://`、ポート番号、キーへの割り当て、中継が起動しているか |
+| 405が出る | 操作URLはPOST、`/status` と `/mode` はGETになっているか |
 | 404が出る | URLのパス、末尾の `/`、クエリ文字列 |
 | 接続失敗の警告が続く・503になる | USB接続、`--port` の値、シリアルモニターなど他のプログラムによる使用 |
 | 起動時にHTTPの待ち受けが失敗する | 同じポートで既に中継などが起動していないか |
