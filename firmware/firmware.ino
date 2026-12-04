@@ -4,7 +4,7 @@
 #include "continuity_inputs.h"
 #include "led_outputs.h"
 #include "serial_commands.h"
-#include "startup_sound.h"
+#include "sound_player.h"
 
 using buzzer_inputs::Child;
 using buzzer_inputs::Command;
@@ -30,7 +30,7 @@ void reportMode(Mode mode) {
 void setup() {
     Serial.begin(115200);
     Serial.println("BOOT");
-    startup_sound::begin();
+    sound_player::begin();
     if (!led_outputs::begin()) {
         Serial.println("ERROR led_init_failed");
         return;
@@ -57,7 +57,7 @@ void setup() {
 }
 
 void loop() {
-    startup_sound::poll();
+    sound_player::poll();
     if (!inputsReady) {
         delay(10);
         return;
@@ -77,6 +77,7 @@ void loop() {
         Serial.printf("JUDGE result=wrong child=%u next_child=%u\n",
                       static_cast<unsigned>(input.wrongChild),
                       static_cast<unsigned>(promotedChild));
+        sound_player::schedulePromotion(promotedChild != Child::None);
         // 先頭の削除分だけ報告済み件数を減らし、繰り上げを新規押下として出力しない。
         if (reportedCount > 0) {
             --reportedCount;
@@ -87,6 +88,7 @@ void loop() {
         Serial.println("ERROR no_answerer");
     }
     if (input.resetNeeded) {
+        sound_player::cancelPromotion();
         reportedCount = 0;
         wrongTransition = false;
         Serial.println("RESET");
@@ -95,6 +97,7 @@ void loop() {
         firstPressedAt = now;
     }
     for (; reportedCount < ranking.count; ++reportedCount) {
+        if (reportedCount == 0) sound_player::press();
         Serial.printf("PRESS child=%u rank=%u elapsed_ms=%lu\n",
                       static_cast<unsigned>(ranking.order[reportedCount].child),
                       static_cast<unsigned>(reportedCount) + 1,

@@ -56,7 +56,7 @@ int main() {
 
     HardwareSerial::written.clear();
     Serial.output.clear();
-    startup_sound::begin();
+    sound_player::begin();
     const uint32_t since = testNow;
     testNow += 499;
     loop();
@@ -72,7 +72,7 @@ int main() {
 
     HardwareSerial::written.clear();
     Serial.output.clear();
-    startup_sound::begin();
+    sound_player::begin();
     receive(error);
     loop();
     receive(ack);
