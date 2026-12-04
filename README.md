@@ -80,7 +80,7 @@ arduino-cli upload --fqbn esp32:esp32:esp32 --port PORT firmware
 
 固定の起動待ちやコマンド間隔は設けません。初期化直後に音量設定を送り、メインループでACKを受信してから再生指示を送ります。ACKはライブラリの `available()` で解析し、公開フィールド `_isSending` がfalseになったことを確認します。この処理は1.0.6の実装に依存するため、ライブラリ更新時はテストと実機での再確認が必要です。ACKを受信してから次のコマンドを送るため、ライブラリ内部の応答待ちループには入りません。送信したコマンドのACKを500 ms以内に受信できなければ `ERROR audio_ack_timeout` を1回出力し、そのコマンドと未送信の押下音・判定音を取り消します。起動時の音量設定がタイムアウトした場合は起動音も中止します。自動再送は行いません。待機中も早押し入力・着順記録・LED表示を続けます。起動処理でLEDチェックを行う場合、ACKの処理はその終了後に始めます。
 
-音源自体はDFPlayer側で再生します。シリアル `r`・正誤判定・モード切替では起動音を繰り返しません。不正解音は未実装です。GPIO34には内部プルアップがないため、UART初期化前に `enableRxInternalPull(false)` を指定しています。
+音源自体はDFPlayer側で再生します。シリアル `r`・正誤判定・モード切替では起動音を繰り返しません。GPIO34には内部プルアップがないため、UART初期化前に `enableRxInternalPull(false)` を指定しています。
 
 音量は `firmware/sound_player.cpp` の `VOLUME = 10`（範囲0〜30）です。まずMSI28-12Rで小音量から試してください。青／白リードの小型スピーカーは許容入力が不明なため、音量をさらに下げて試します。カードの準備完了そのものは確認しないため、同時に電源を入れた場合などは起動音が鳴らない可能性があります。ACKに合わせて送信する構成での電源投入・ENリセット時の発音は実機で確認してください。
 
@@ -88,7 +88,7 @@ arduino-cli upload --fqbn esp32:esp32:esp32 --port PORT firmware
 
 ### DFPlayerによる押下音
 
-microSDの `/mp3/0002press.mp3` に押下音を配置します。起動時には従来どおり `0001start.mp3` を再生し、押下音は次の条件で再生します。不正解音 `0004wrong.mp3` の再生はまだ追加していません。
+microSDの `/mp3/0002press.mp3` に押下音を配置します。起動時には従来どおり `0001start.mp3` を再生し、押下音は次の条件で再生します。
 
 | 条件 | 押下音の動作 |
 | --- | --- |
@@ -106,9 +106,17 @@ bridgeの `--press-sound` と同じ条件で、起動時以外の押下音を親
 
 microSDの `/mp3/0003correct.mp3` に正解音を配置します。正解コマンド `o` を受信するたびに、判定の成立・不成立にかかわらず再生指示を1回送ります。回答者がいない場合も正解音を鳴らし、既存どおり `ERROR no_answerer` を出力します。着順・LED・入力受付モードの扱いは変更しません。bridgeの `/correct` から送った正解コマンドでも同じ動作になります。
 
-正解操作では繰り上がり音の予約を取り消し、再生中の起動音・押下音・正解音があっても、正解音で鳴らし直します。直前のコマンドのACKを待っている場合は、ACKを受信してから送ります。正解操作を続けて行った場合も1操作につき1回送信するため、未送信の判定音を最大16件保持します。上限を超えた操作では `ERROR audio_queue_full` を出力し、その音の追加を取り消します。通信エラーやACKタイムアウト時は未送信の判定音も取り消し、自動再送しません。
+正解操作では繰り上がり音の予約を取り消し、再生中の起動音・押下音・正解音・不正解音があっても、正解音で鳴らし直します。直前のコマンドのACKを待っている場合は、ACKを受信してから送ります。正解・不正解操作を続けて行った場合も1操作につき1回送信するため、未送信の判定音を最大16件保持します。上限を超えた操作では `ERROR audio_queue_full` を出力し、その音の追加を取り消します。通信エラーやACKタイムアウト時は未送信の判定音も取り消し、自動再送しません。
 
 実機では、回答者がいる場合といない場合、両方の入力受付モード、押下音の再生中、繰り上がり音の待機中に正解操作を行い、正解音が鳴ることを確認してください。繰り上がり音の待機中に正解操作を行った場合は、1秒後の押下音が鳴らないことも確認します。正解音は実機で確認済みです。
+
+### DFPlayerによる不正解音
+
+microSDの `/mp3/0004wrong.mp3` に不正解音を配置します。不正解コマンド `x` を受信するたびに、判定の成立・不成立にかかわらず再生指示を1回送ります。回答者がいない場合も不正解音を鳴らし、既存どおり `ERROR no_answerer` を出力します。bridgeの `/wrong` から送った不正解コマンドでも同じ動作になります。
+
+再生中の音があっても不正解音で鳴らし直します。エンドレスチャンスで後続がいる場合は、不正解操作から1秒後に `0002press.mp3` を再生します。不正解音が1秒より長い場合も、その時点で押下音に切り替わります。後続がいない場合や1着のみモードでは繰り上がり音を鳴らしません。待機中のリセット・正解・モード切替で繰り上がり音の予約を取り消し、さらに不正解操作を行った場合は、その操作の判定結果に合わせて予約を更新します。
+
+正解音と不正解音は共通のキューに最大16件保持し、操作を受信した順にACKを確認しながら送信します。音声を重ねて再生することはありません。着順・LED・入力受付モードの扱いは変更しません。実機では回答者の有無と両モードで不正解音が鳴ること、後続がいる場合に1秒後の押下音へ切り替わること、リセット・正解・モード切替で繰り上がり音を取り消せることを確認してください。不正解音は実機で確認済みです。
 
 ### 起動時の点灯チェック
 
@@ -225,7 +233,7 @@ RESET
 DFPLAYER_LIB="$(arduino-cli config get directories.user)/libraries/DFRobotDFPlayerMini"
 c++ -std=c++17 -Ifirmware/tests -I"$DFPLAYER_LIB" \
   -c "$DFPLAYER_LIB/DFRobotDFPlayerMini.cpp" -o /tmp/embedded-buzz-in-dfplayer.o
-for test in startup_check startup_sound press_sound correct_sound mode_switch mode_judgment button_release led_outputs continuity; do
+for test in startup_check startup_sound press_sound correct_sound wrong_sound mode_switch mode_judgment button_release led_outputs continuity; do
   c++ -std=c++17 -Wall -Wextra -Werror -Ifirmware/tests -isystem "$DFPLAYER_LIB" \
     "firmware/tests/${test}_test.cpp" firmware/buzzer_inputs.cpp firmware/serial_commands.cpp firmware/led_outputs.cpp firmware/continuity_inputs.cpp firmware/sound_player.cpp /tmp/embedded-buzz-in-dfplayer.o \
     -o "/tmp/embedded-buzz-in-${test}-test" && \

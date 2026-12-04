@@ -63,6 +63,7 @@ int main() {
 
     HardwareSerial::autoAck = false;
     const unsigned before = plays(3);
+    const unsigned wrongBefore = plays(4);
     command('o');
     command('o');
     command('o');
@@ -74,7 +75,7 @@ int main() {
     assert(plays(3) == before + 3 && testNow == now);
     ack();
     pump();
-    assert(plays(3) == before + 3 && plays(4) == 0);
+    assert(plays(3) == before + 3 && plays(4) == wrongBefore);
     Serial.output.clear();
     const unsigned queuedBefore = plays(3);
     for (int i = 0; i < 18; ++i) command('o');

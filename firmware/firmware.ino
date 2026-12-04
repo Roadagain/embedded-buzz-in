@@ -65,6 +65,7 @@ void loop() {
     continuity_inputs::poll();
     const Command command = serial_commands::poll();
     if (command == Command::Correct) sound_player::correct();
+    else if (command == Command::Wrong) sound_player::wrong();
     const auto input = buzzer_inputs::poll(command);
     const auto& ranking = input.ranking;
     const uint32_t now = millis();

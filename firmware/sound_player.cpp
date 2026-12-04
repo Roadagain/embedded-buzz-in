@@ -112,6 +112,11 @@ void correct() {
     enqueueJudge(3);
 }
 
+void wrong() {
+    cancelPromotion();
+    enqueueJudge(4);
+}
+
 void schedulePromotion(bool hasNext) {
     cancelPromotion();
     promotionPending = hasNext;
