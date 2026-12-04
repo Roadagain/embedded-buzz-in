@@ -19,6 +19,10 @@ bool playing = false;
 bool pressPending = false;
 bool promotionPending = false;
 uint32_t promotionAt = 0;
+constexpr uint8_t JUDGE_QUEUE_SIZE = 16;
+uint8_t judgeTracks[JUDGE_QUEUE_SIZE]{};
+uint8_t judgeHead = 0;
+uint8_t judgeCount = 0;
 
 void play(uint16_t track) {
     player.playMp3Folder(track);
@@ -30,7 +34,17 @@ void fail() {
     waitingForVolumeAck = false;
     pressPending = false;
     playing = false;
+    judgeCount = 0;
     player._isSending = false;
+}
+
+void enqueueJudge(uint8_t track) {
+    if (judgeCount == JUDGE_QUEUE_SIZE) {
+        Serial.println("ERROR audio_queue_full");
+        return;
+    }
+    judgeTracks[(judgeHead + judgeCount) % JUDGE_QUEUE_SIZE] = track;
+    ++judgeCount;
 }
 }
 
@@ -45,6 +59,8 @@ void begin() {
     playing = false;
     pressPending = false;
     promotionPending = false;
+    judgeHead = 0;
+    judgeCount = 0;
 }
 
 void poll() {
@@ -74,6 +90,10 @@ void poll() {
     if (waitingForVolumeAck) {
         play(1);
         waitingForVolumeAck = false;
+    } else if (judgeCount != 0) {
+        play(judgeTracks[judgeHead]);
+        judgeHead = (judgeHead + 1) % JUDGE_QUEUE_SIZE;
+        --judgeCount;
     } else if (pressPending) {
         play(2);
         pressPending = false;
@@ -82,9 +102,14 @@ void poll() {
 
 void press() {
     cancelPromotion();
-    if (!playing && !waitingForVolumeAck && !player._isSending) {
+    if (!playing && !waitingForVolumeAck && !player._isSending && judgeCount == 0) {
         pressPending = true;
     }
+}
+
+void correct() {
+    cancelPromotion();
+    enqueueJudge(3);
 }
 
 void schedulePromotion(bool hasNext) {
