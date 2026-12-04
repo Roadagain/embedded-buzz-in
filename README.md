@@ -47,13 +47,44 @@ MCP23017にはAdafruit BusIOの転送APIを使い、初期化の各書き込み�
 
 ### 書き込み
 
-Arduino IDEのライブラリマネージャーで **Adafruit BusIO** をインストールします。`firmware/firmware.ino` を開き、ESP32 Arduino コアの **ESP32 Dev Module** と親機のシリアルポートを選びます。Arduino CLI でも実行できます。`PORT` は `arduino-cli board list` で確認したポートに置き換えてください。
+Arduino IDEのライブラリマネージャーで **Adafruit BusIO** と **DFRobotDFPlayerMini 1.0.6** をインストールします。`firmware/firmware.ino` を開き、ESP32 Arduino コアの **ESP32 Dev Module** と親機のシリアルポートを選びます。Arduino CLI でも実行できます。`PORT` は `arduino-cli board list` で確認したポートに置き換えてください。
 
 ```sh
 arduino-cli lib install "Adafruit BusIO"
+arduino-cli lib install "DFRobotDFPlayerMini@1.0.6"
 arduino-cli compile --fqbn esp32:esp32:esp32 firmware
 arduino-cli upload --fqbn esp32:esp32:esp32 --port PORT firmware
 ```
+
+### DFPlayerによる起動音
+
+起動時にDFR0299（DFPlayer Mini）で `start.mp3` を1回再生します。DFPlayerはファイル名を文字列で指定できないため、カード上では番号を付けて `/mp3/0001start.mp3` に配置します。元の音源ファイルの名前は変更せず、カードへコピーしたファイルだけを変更して構いません。[公式のファイル名規則](https://wiki.dfrobot.com/dfr0299/docs/20906)に従い、先頭の4桁 `0001` を再生コマンドで指定します。
+
+| ESP32側 | DFPlayer側 |
+| --- | --- |
+| GPIO14 → 1 kΩ直列抵抗 | RX |
+| GPIO34 | TX |
+| 共通GND | 両方のGND端子 |
+| 安定した3.3 Vまたは5 V電源 | VCC |
+| スピーカーの片方の線 | SPK1 |
+| スピーカーのもう片方の線 | SPK2 |
+
+スピーカーは1個だけ接続し、どちらの線もGNDやESP32のGPIOへ接続しません。以前の直接発音用の330 Ω抵抗は外します。電源の動作範囲は3.2〜5.0 Vです。ESP32の3V3端子から給電する場合は再生時の電圧低下に注意し、小音量から試してください。DFPlayerのVCC–GND近くに0.1 µFと470 µFのコンデンサを並列配置する構成を推奨します。電解コンデンサの＋はVCCへ、−はGNDへ接続します。ESP32をUSB給電しDFPlayerを別の5 V電源で給電する場合はGNDを共通にし、別電源の5 VをESP32の5V端子へ接続しません。
+
+1. FAT16/FAT32形式の32 GB以下のmicroSDカードに `mp3` フォルダーを作り、音源を `0001start.mp3` という名前でコピーします。同じ `0001` で始まる別の音源は置かないでください。
+2. macOSではコピー後に `dot_clean /Volumes/カード名` を実行して `._0001start.mp3` などの隠しファイルを取り除き、カードを安全に取り出します。
+3. 電源を切ってカードを挿入し、配線を確認してファームウェアを書き込みます。
+4. 電源投入またはENボタンで再起動し、起動直後に起動音が1回鳴ることを確認します。発音中も早押し入力とLED表示が動くことを確認してください。
+
+通信は9600 bps・8N1です。[DFRobotDFPlayerMini 1.0.6](https://github.com/DFRobot/DFRobotDFPlayerMini)を使い、音量設定は `volume(10)`、起動音の再生は `playMp3Folder(1)` で行います。`begin(playerSerial, true, false)` でACKを有効にし、リセットと初期化時の接続確認は省きます。microSDだけを挿して使う構成とし、追加で200 ms待機する `outputDevice()` は呼びません。
+
+固定の起動待ちやコマンド間隔は設けません。初期化直後に音量設定を送り、メインループでACKを受信してから再生指示を送ります。ACKはライブラリの `available()` で解析し、公開フィールド `_isSending` がfalseになったことを確認します。この処理は1.0.6の実装に依存するため、ライブラリ更新時はテストと実機での再確認が必要です。ACKを受信してから次のコマンドを送るため、ライブラリ内部の応答待ちループには入りません。音量設定のACKを500 ms以内に受信できなければ `ERROR audio_ack_timeout` を1回出力して再生指示を中止します。待機中も早押し入力・着順記録・LED表示を続けます。起動処理でLEDチェックを行う場合、ACKの処理はその終了後に始めます。
+
+音源自体はDFPlayer側で再生します。物理リセットボタン・シリアル `r`・正誤判定・モード切替では起動音を繰り返しません。正解音・不正解音は未実装です。GPIO34には内部プルアップがないため、UART初期化前に `enableRxInternalPull(false)` を指定しています。
+
+音量は `firmware/startup_sound.cpp` の `VOLUME = 10`（範囲0〜30）です。まずMSI28-12Rで小音量から試してください。青／白リードの小型スピーカーは許容入力が不明なため、音量をさらに下げて試します。カードの準備完了そのものは確認しないため、同時に電源を入れた場合などは起動音が鳴らない可能性があります。ACKに合わせて送信する構成での電源投入・ENリセット時の発音は実機で確認してください。
+
+受信フレームの解析とチェックサム検証はライブラリに任せます。DFPlayerのエラーは従来どおり `ERROR audio_player code=番号`、通信フレームの異常は `ERROR audio_protocol type=番号` と出力します。再生成功の確認や自動再送は行いません。音量設定のACKを待っている間にDFPlayerのエラーや通信フレームの異常を受信した場合は、再生指示を中止します。DFPlayer未接続でも早押し処理は続きます。無音の場合はカード形式・音源の配置・共通GND・TX/RXの交差・電源を確認してください。音声処理はLED初期化失敗時も続きますが、その場合の早押し停止は既存仕様のままです。DFRobotDFPlayerMiniを使った起動音の再生は、固定待機を削除する前の構成で音量10にて実機確認済みです。
 
 ### 起動時の点灯チェック
 
@@ -164,10 +195,15 @@ RESET
 
 リポジトリのルートで、C++17対応のコンパイラを使って実行します。GPIO・I²Cドライバ・時刻・シリアルを模擬し、起動時の接続状態に応じた点灯・スキップ・入力受付開始、モード切替、リセット、両モードのLED・正誤判定、子機ボタンの解放確認、MCP23017の初期化失敗・書き込み失敗と再送、子機1・2の導通確認、チャタリング除去、検知用MCP23017の内部プルアップ・初期化・読み取り失敗と復旧を確認します。ESP32実機は使用しません。
 
+音声のテストにはインストール済みのDFRobotDFPlayerMiniをリンクします。以下はmacOS/Linux向けです。第三者ライブラリは別途コンパイルし、プロジェクトのコードには警告をエラーとして扱う設定を適用します。
+
 ```sh
-for test in startup_check mode_switch mode_judgment button_release led_outputs continuity; do
-  c++ -std=c++17 -Wall -Wextra -Werror -Ifirmware/tests \
-    "firmware/tests/${test}_test.cpp" firmware/buzzer_inputs.cpp firmware/serial_commands.cpp firmware/led_outputs.cpp firmware/continuity_inputs.cpp \
+DFPLAYER_LIB="$(arduino-cli config get directories.user)/libraries/DFRobotDFPlayerMini"
+c++ -std=c++17 -Ifirmware/tests -I"$DFPLAYER_LIB" \
+  -c "$DFPLAYER_LIB/DFRobotDFPlayerMini.cpp" -o /tmp/embedded-buzz-in-dfplayer.o
+for test in startup_check startup_sound mode_switch mode_judgment button_release led_outputs continuity; do
+  c++ -std=c++17 -Wall -Wextra -Werror -Ifirmware/tests -isystem "$DFPLAYER_LIB" \
+    "firmware/tests/${test}_test.cpp" firmware/buzzer_inputs.cpp firmware/serial_commands.cpp firmware/led_outputs.cpp firmware/continuity_inputs.cpp firmware/startup_sound.cpp /tmp/embedded-buzz-in-dfplayer.o \
     -o "/tmp/embedded-buzz-in-${test}-test" && \
     "/tmp/embedded-buzz-in-${test}-test"
 done

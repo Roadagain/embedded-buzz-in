@@ -4,6 +4,7 @@
 #include "continuity_inputs.h"
 #include "led_outputs.h"
 #include "serial_commands.h"
+#include "startup_sound.h"
 
 using buzzer_inputs::Child;
 using buzzer_inputs::Command;
@@ -29,6 +30,7 @@ void reportMode(Mode mode) {
 void setup() {
     Serial.begin(115200);
     Serial.println("BOOT");
+    startup_sound::begin();
     if (!led_outputs::begin()) {
         Serial.println("ERROR led_init_failed");
         return;
@@ -55,6 +57,7 @@ void setup() {
 }
 
 void loop() {
+    startup_sound::poll();
     if (!inputsReady) {
         delay(10);
         return;
