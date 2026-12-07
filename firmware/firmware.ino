@@ -3,6 +3,7 @@
 #include "buzzer_inputs.h"
 #include "continuity_inputs.h"
 #include "led_outputs.h"
+#include "judgment_buttons.h"
 #include "serial_commands.h"
 #include "sound_player.h"
 
@@ -51,6 +52,7 @@ void setup() {
         }
     }
 
+    judgment_buttons::begin();
     buzzer_inputs::begin();
     inputsReady = true;
     reportMode(Mode::EndlessChance);
@@ -63,7 +65,8 @@ void loop() {
         return;
     }
     continuity_inputs::poll();
-    const Command command = serial_commands::poll();
+    const Command buttonCommand = judgment_buttons::poll();
+    const Command command = buttonCommand != Command::None ? buttonCommand : serial_commands::poll();
     if (command == Command::Correct) sound_player::correct();
     else if (command == Command::Wrong) sound_player::wrong();
     const auto input = buzzer_inputs::poll(command);

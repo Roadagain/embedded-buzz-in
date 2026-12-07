@@ -28,6 +28,7 @@ inline auto levels = [] {
     values.fill(HIGH);
     return values;
 }();
+inline int pinModes[40]{};
 inline int interruptModes[40]{};
 inline void (*interrupts[40])(void*){};
 inline void* contexts[40]{};
@@ -37,7 +38,7 @@ inline void delay(uint32_t duration) {
     if (onTestDelay) onTestDelay(duration);
     testNow += duration;
 }
-inline void pinMode(uint8_t, int) {}
+inline void pinMode(uint8_t pin, int mode) { pinModes[pin] = mode; }
 inline int digitalRead(uint8_t pin) { return levels[pin]; }
 inline void digitalWrite(uint8_t pin, int level) { levels[pin] = level; }
 inline void attachInterruptArg(uint8_t pin, void (*callback)(void*), void* context, int mode) {

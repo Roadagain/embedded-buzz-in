@@ -45,6 +45,25 @@ MCP23017にはAdafruit BusIOの転送APIを使い、初期化の各書き込み�
 
 子機1のボタンはGPIO32とGNDの間に、子機2のボタンはGPIO33とGNDの間に接続します。スイッチ入力には ESP32 の内部プルアップを使用します。ピンの位置は [ESP32-DevKitC V4 のピン配置](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html) を参照してください。
 
+### 正解・不正解スイッチ
+
+親機の正解・不正解スイッチはESP32へ直接接続します。子機12台で使用するGPIOを確保したうえで、正解をGPIO27、不正解をGPIO13へ割り当てます。子機の入力・LED・導通確認は現行ファームウェアでは引き続き2台対応です。
+
+| 操作 | ESP32の端子 | スイッチのもう片端 |
+| --- | --- | --- |
+| 正解 | GPIO27 | GND |
+| 不正解 | GPIO13 | GND |
+
+電源を切り、モーメンタリの常開スイッチを2個配線します。3端子のスイッチの場合はCOMとNOを使います。MCP23017のGPB5・GPB6からの配線は外してください。ファームウェアがGPIO27・GPIO13の内部プルアップを有効にするため、外付けプルアップ抵抗やボタン用コンデンサは使用しません。導通確認用MCP23017（0x21）のGPB5・GPB6は、プルアップなしの空き入力へ戻します。
+
+GPIOを10 ms周期で読み取り、押下・解放がそれぞれ20 ms安定してから確定します。押しっぱなしでは繰り返さず、離して押し直すと次の操作を受け付けます。起動時から押されているスイッチは、一度離してから押し直してください。同じ読み取りで両方の押下が確定した場合は正解を優先し、不正解は離して押し直すまで受け付けません。同時押しによるリセットは未実装です。
+
+スイッチの操作はPCから送る `o`・`x` と同じ判定・LED・音声処理につながります。回答者がいなくても対応する判定音が鳴り、`ERROR no_answerer` を出力します。物理スイッチの押下確定時にPCのコマンドも受信済みの場合は物理スイッチを先に処理し、PCのコマンドは受信バッファに残して後続のループで処理します。両方とも操作として受け付けるため、同じ操作を両方から送ると2回の操作になります。
+
+スイッチ入力ではI²Cを使いません。導通確認用MCP23017の初期化・読み取りに失敗しても、正解・不正解の物理スイッチは動作します。LED用MCP23017の起動時エラーで入力受付を停止する仕様は変更しません。
+
+実機では正解・不正解の判定音とLED動作、長押しで繰り返さないこと、回答者なしでの発音、押したまま起動した場合の解放待ち、PCからの操作が引き続き使えることを確認してください。ESP32へ接続した物理スイッチ入力は実機で確認済みです。
+
 ### 書き込み
 
 Arduino IDEのライブラリマネージャーで **Adafruit BusIO** と **DFRobotDFPlayerMini 1.0.6** をインストールします。`firmware/firmware.ino` を開き、ESP32 Arduino コアの **ESP32 Dev Module** と親機のシリアルポートを選びます。Arduino CLI でも実行できます。`PORT` は `arduino-cli board list` で確認したポートに置き換えてください。
@@ -144,7 +163,7 @@ LED用MCP23017の初期化に失敗すると `BOOT` に続けて `ERROR led_init
 
 LED側で初期化したWireバス（SDA=25、SCL=26）を共有し、メインループで100 msごとにGPIOAを読み取ります。変化を最初に読み取ってから100 ms以上経過し、次の読み取りでも同じ状態なら確定します。ボタン割り込み内ではI²C通信しません。実装・アドレス・ピン設定は `firmware/continuity_inputs.cpp` にあります。
 
-将来の最大10台化に向けた端子対応案は次のとおりです。**現在の実装は子機2台のみ**で、3台目以降の入力・表示・ポートB読み取りは未実装です。LED側・導通確認側ともにGPA7を飛ばし、同じ子機は両ICで同じピン名に揃えます。
+子機12台化に向けた端子対応案は次のとおりです。**現在の実装は子機2台のみ**で、3台目以降の入力・表示・ポートB読み取りは未実装です。LED側・導通確認側ともにGPA7を飛ばし、同じ子機は両ICで同じピン名に揃えます。
 
 | 子機 | LED用（0x20） | 導通確認用（0x21） |
 | --- | --- | --- |
@@ -158,6 +177,8 @@ LED側で初期化したWireバス（SDA=25、SCL=26）を共有し、メイン�
 | 8 | GPB0 | GPB0 |
 | 9 | GPB1 | GPB1 |
 | 10 | GPB2 | GPB2 |
+| 11 | GPB3 | GPB3 |
+| 12 | GPB4 | GPB4 |
 
 起動時の点灯チェック前に現在の状態を1回出力し、その後は100 ms間隔の連続する2回の読み取りで状態変化を確認したときだけ出力します。変化の通知まで通常約100〜200 msかかります。読み取りの間に起きた短い変化は検出できません。
 
@@ -233,9 +254,9 @@ RESET
 DFPLAYER_LIB="$(arduino-cli config get directories.user)/libraries/DFRobotDFPlayerMini"
 c++ -std=c++17 -Ifirmware/tests -I"$DFPLAYER_LIB" \
   -c "$DFPLAYER_LIB/DFRobotDFPlayerMini.cpp" -o /tmp/embedded-buzz-in-dfplayer.o
-for test in startup_check startup_sound press_sound correct_sound wrong_sound mode_switch mode_judgment button_release led_outputs continuity; do
+for test in startup_check startup_sound press_sound correct_sound wrong_sound judgment_buttons mode_switch mode_judgment button_release led_outputs continuity; do
   c++ -std=c++17 -Wall -Wextra -Werror -Ifirmware/tests -isystem "$DFPLAYER_LIB" \
-    "firmware/tests/${test}_test.cpp" firmware/buzzer_inputs.cpp firmware/serial_commands.cpp firmware/led_outputs.cpp firmware/continuity_inputs.cpp firmware/sound_player.cpp /tmp/embedded-buzz-in-dfplayer.o \
+    "firmware/tests/${test}_test.cpp" firmware/buzzer_inputs.cpp firmware/serial_commands.cpp firmware/led_outputs.cpp firmware/continuity_inputs.cpp firmware/sound_player.cpp firmware/judgment_buttons.cpp /tmp/embedded-buzz-in-dfplayer.o \
     -o "/tmp/embedded-buzz-in-${test}-test" && \
     "/tmp/embedded-buzz-in-${test}-test"
 done
