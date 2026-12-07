@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <deque>
 #include <string>
+#include <vector>
 
 #define ARDUINO_ISR_ATTR
 #define INPUT_PULLUP 2
@@ -27,6 +28,7 @@ inline auto levels = [] {
     values.fill(HIGH);
     return values;
 }();
+inline int pinModes[40]{};
 inline int interruptModes[40]{};
 inline void (*interrupts[40])(void*){};
 inline void* contexts[40]{};
@@ -36,7 +38,7 @@ inline void delay(uint32_t duration) {
     if (onTestDelay) onTestDelay(duration);
     testNow += duration;
 }
-inline void pinMode(uint8_t, int) {}
+inline void pinMode(uint8_t pin, int mode) { pinModes[pin] = mode; }
 inline int digitalRead(uint8_t pin) { return levels[pin]; }
 inline void digitalWrite(uint8_t pin, int level) { levels[pin] = level; }
 inline void attachInterruptArg(uint8_t pin, void (*callback)(void*), void* context, int mode) {
@@ -72,3 +74,44 @@ struct TestSerial {
     }
 };
 inline TestSerial Serial;
+
+#define SERIAL_8N1 0x800001c
+struct Stream {
+    virtual ~Stream() = default;
+    virtual int available() = 0;
+    virtual int read() = 0;
+    virtual size_t write(const uint8_t* data, size_t length) = 0;
+};
+struct HardwareSerial : Stream {
+    explicit HardwareSerial(int) {}
+    inline static std::vector<uint8_t> written;
+    inline static std::deque<uint8_t> incoming;
+    inline static int baud = 0, rx = -1, tx = -1;
+    inline static bool rxPullEnabled = true, rxPullEnabledAtBegin = true;
+    inline static bool autoAck = true;
+    bool enableRxInternalPull(bool enable) {
+        rxPullEnabled = enable;
+        return true;
+    }
+    void begin(int speed, uint32_t, int rxPin, int txPin) {
+        rxPullEnabledAtBegin = rxPullEnabled;
+        baud = speed;
+        rx = rxPin;
+        tx = txPin;
+    }
+    size_t write(const uint8_t* data, size_t length) {
+        written.insert(written.end(), data, data + length);
+        if (autoAck && length == 10 && data[4] == 1) {
+            const uint8_t ack[] = {0x7E, 0xFF, 0x06, 0x41, 0, 0, 0, 0xFE, 0xBA, 0xEF};
+            incoming.insert(incoming.end(), std::begin(ack), std::end(ack));
+        }
+        return length;
+    }
+    int available() { return static_cast<int>(incoming.size()); }
+    int read() {
+        if (incoming.empty()) return -1;
+        const uint8_t value = incoming.front();
+        incoming.pop_front();
+        return value;
+    }
+};
