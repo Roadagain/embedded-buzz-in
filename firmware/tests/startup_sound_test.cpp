@@ -18,7 +18,7 @@ int main() {
     setup();
     assert(inputsReady && testNow == 0);
     assert(HardwareSerial::baud == 9600);
-    assert(HardwareSerial::rx == 34 && HardwareSerial::tx == 14);
+    assert(HardwareSerial::rx == 35 && HardwareSerial::tx == 13);
     assert(!HardwareSerial::rxPullEnabledAtBegin);
     assert(HardwareSerial::written == volume);
     testNow = 100;

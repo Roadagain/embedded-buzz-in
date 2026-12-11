@@ -10,8 +10,6 @@ namespace continuity_inputs {
 namespace {
 
 constexpr uint8_t ADDRESS = 0x21;
-// GPA0/GPA1を内部プルアップ付き入力にする。GPA7/GPB7は出力専用なので使わない。
-constexpr uint8_t CONTINUITY_PINS[] = {0, 1};
 constexpr uint32_t POLL_INTERVAL_MS = 100;
 constexpr uint32_t CONTINUITY_STABLE_MS = 100;
 
@@ -23,8 +21,6 @@ struct ContinuityState {
     uint32_t changedAt = 0;
 };
 ContinuityState continuityStates[buzzer_inputs::CHILD_COUNT];
-static_assert(sizeof(CONTINUITY_PINS) / sizeof(CONTINUITY_PINS[0]) == buzzer_inputs::CHILD_COUNT,
-              "Each child needs a continuity pin");
 // MCP23017のBANK=0のレジスタ。
 constexpr uint8_t IODIRA = 0x00;
 constexpr uint8_t IODIRB = 0x01;
@@ -38,7 +34,6 @@ constexpr uint8_t GPPUB = 0x0D;
 constexpr uint8_t GPIOA = 0x12;
 constexpr uint8_t OLATA = 0x14;
 constexpr uint8_t OLATB = 0x15;
-constexpr uint8_t INPUT_PULLUPS = (1U << CONTINUITY_PINS[0]) | (1U << CONTINUITY_PINS[1]);
 Adafruit_I2CDevice device(ADDRESS, &Wire);
 bool initialized = false;
 bool readError = false;
@@ -55,10 +50,13 @@ bool writeRegister(uint8_t reg, uint8_t value) {
     return device.write(data, sizeof(data));
 }
 
-bool readInputs(uint8_t& inputs) {
+bool readInputs(uint16_t& inputs) {
     // 転送に失敗した場合にLOW（導通あり）と誤判定しない。
     const uint8_t reg = GPIOA;
-    return device.write_then_read(&reg, 1, &inputs, 1);
+    uint8_t banks[2];
+    if (!device.write_then_read(&reg, 1, banks, sizeof(banks))) return false;
+    inputs = banks[0] | (static_cast<uint16_t>(banks[1]) << 8);
+    return true;
 }
 
 void reportReadError() {
@@ -88,14 +86,14 @@ void begin() {
         !writeRegister(OLATA, 0) || !writeRegister(OLATB, 0) ||
         !writeRegister(IODIRA, 0x7F) || !writeRegister(IODIRB, 0x7F) ||
         !writeRegister(IPOLA, 0) || !writeRegister(IPOLB, 0) ||
-        !writeRegister(GPPUA, INPUT_PULLUPS) || !writeRegister(GPPUB, 0)) {
+        !writeRegister(GPPUA, 0x3F) || !writeRegister(GPPUB, 0x3F)) {
         Serial.println("ERROR continuity_init_failed");
         for (uint8_t index = 0; index < buzzer_inputs::CHILD_COUNT; ++index) reportContinuity(index);
         return;
     }
     initialized = true;
     lastPolledAt = millis();
-    uint8_t inputs;
+    uint16_t inputs;
     if (!readInputs(inputs)) {
         reportReadError();
         return;
@@ -103,7 +101,7 @@ void begin() {
     for (uint8_t index = 0; index < buzzer_inputs::CHILD_COUNT; ++index) {
         auto& state = continuityStates[index];
         state.known = true;
-        state.connected = (inputs & (1U << CONTINUITY_PINS[index])) == 0;
+        state.connected = (inputs & board_pins::expanderBit(index)) == 0;
         state.candidate = state.connected;
         state.candidateValid = true;
         state.changedAt = millis();
@@ -115,7 +113,7 @@ void poll() {
     const uint32_t now = millis();
     if (!initialized || static_cast<uint32_t>(now - lastPolledAt) < POLL_INTERVAL_MS) return;
     lastPolledAt = now;
-    uint8_t inputs;
+    uint16_t inputs;
     if (!readInputs(inputs)) {
         reportReadError();
         return;
@@ -123,7 +121,7 @@ void poll() {
     readError = false;
     for (uint8_t index = 0; index < buzzer_inputs::CHILD_COUNT; ++index) {
         auto& state = continuityStates[index];
-        const bool connected = (inputs & (1U << CONTINUITY_PINS[index])) == 0;
+        const bool connected = (inputs & board_pins::expanderBit(index)) == 0;
         if (!state.candidateValid || connected != state.candidate) {
             state.candidate = connected;
             state.candidateValid = true;

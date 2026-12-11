@@ -21,8 +21,8 @@ void pump() { for (int i = 0; i < 3; ++i) loop(); }
 void tick(uint32_t now) { testNow = now; loop(); }
 void command(char value) { Serial.input.push_back(value); pump(); }
 void setButtons(uint8_t inputs) {
-    setInputLevel(27, inputs & 1 ? HIGH : LOW);
-    setInputLevel(13, inputs & 2 ? HIGH : LOW);
+    setInputLevel(5, inputs & 1 ? HIGH : LOW);
+    setInputLevel(15, inputs & 2 ? HIGH : LOW);
 }
 void stable(uint8_t inputs) {
     setButtons(inputs);
@@ -36,9 +36,9 @@ int main() {
     continuityInputs = 0xFF;
     setup();
     pump();
-    assert(pinModes[27] == INPUT_PULLUP && pinModes[13] == INPUT_PULLUP);
-    assert(continuityRegisters[0x01] == 0x7F && continuityRegisters[0x0D] == 0);
-    assert(continuityRegisters[0x0C] == 3 && continuityRegisters[0x15] == 0);
+    assert(pinModes[5] == INPUT_PULLUP && pinModes[15] == INPUT_PULLUP);
+    assert(continuityRegisters[0x01] == 0x7F && continuityRegisters[0x0D] == 0x3F);
+    assert(continuityRegisters[0x0C] == 0x3F && continuityRegisters[0x15] == 0);
     Serial.output.clear();
     setButtons(CORRECT);
     tick(10);
@@ -84,7 +84,7 @@ int main() {
     assert(plays(4) == 1);
     assert(Serial.output == "JUDGE result=wrong child=1 next_child=2\n");
     assert(buzzer_inputs::poll().ranking.count == 1);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
     release();
     command('m');
     setInputLevel(33, HIGH);
@@ -151,6 +151,6 @@ int main() {
     const unsigned beforeInitFailure = plays(4);
     stable(WRONG);
     assert(plays(4) == beforeInitFailure + 1);
-    assert(inputsReady && continuityRegisters[0x0D] == 0);
+    assert(inputsReady && continuityRegisters[0x0D] == 0x3F);
     std::cout << "Judgment button integration tests passed\n";
 }

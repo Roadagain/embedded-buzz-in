@@ -16,6 +16,7 @@ inline unsigned continuityWrites = 0;
 inline std::array<uint8_t, 0x16> continuityRegisters{};
 inline bool continuityReadResult = true;
 inline uint8_t continuityInputs = 0xFF;
+inline uint8_t continuityInputsB = 0xFF;
 inline unsigned continuityReads = 0;
 
 inline bool mcpBeginResult = true;
@@ -68,13 +69,23 @@ public:
     bool write_then_read(const uint8_t* writeBuffer, size_t writeLength,
                          uint8_t* readBuffer, size_t readLength) {
         assert(address_ == 0x21 && wire_ == &Wire);
-        assert(writeLength == 1 && writeBuffer[0] == 0x12 && readLength == 1);
+        assert(writeLength == 1 && writeBuffer[0] == 0x12 && readLength == 2);
         ++continuityReads;
         // 失敗時のバッファ値を状態として扱わないことを確認する。
         *readBuffer = continuityReadResult ? continuityInputs : 0;
+        readBuffer[1] = continuityReadResult ? continuityInputsB : 0;
         return continuityReadResult;
     }
 private:
     uint8_t address_;
     TwoWire* wire_;
 };
+
+inline std::string continuityReport(const char* first, const char* second, const char* others) {
+    std::string output;
+    for (unsigned child = 1; child <= 12; ++child) {
+        const char* state = child == 1 ? first : child == 2 ? second : others;
+        output += "CONTINUITY child=" + std::to_string(child) + " connected=" + state + "\n";
+    }
+    return output;
+}

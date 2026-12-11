@@ -13,8 +13,8 @@ void checkDelay(uint32_t duration) {
     assert(duration == 200);
     assert(testNow == checkedLeds * 200);
     assert(checkedLeds < expectedLeds.size());
-    assert(mcpLevels[0] == (expectedLeds[checkedLeds] == 0 ? HIGH : LOW));
-    assert(mcpLevels[1] == (expectedLeds[checkedLeds] == 1 ? HIGH : LOW));
+    assert(mcpLevels[5] == (expectedLeds[checkedLeds] == 0 ? HIGH : LOW));
+    assert(mcpLevels[4] == (expectedLeds[checkedLeds] == 1 ? HIGH : LOW));
     // チェック中は子機入力を着順として受け付けない。
     assert(!interrupts[32] && !interrupts[33]);
     assert(Serial.output == startupOutput);
@@ -36,10 +36,10 @@ void checkStartup(uint8_t inputs, bool initOk = true, bool readOk = true) {
     startupOutput = "BOOT\n";
     if (!initOk || !readOk) {
         startupOutput += initOk ? "ERROR continuity_read_failed\n" : "ERROR continuity_init_failed\n";
-        startupOutput += "CONTINUITY child=1 connected=unknown\nCONTINUITY child=2 connected=unknown\n";
+        startupOutput += continuityReport("unknown", "unknown", "unknown");
     } else {
-        for (uint8_t child = 0; child < 2; ++child) {
-            const bool connected = !(inputs & (1U << child));
+        for (uint8_t child = 0; child < 12; ++child) {
+            const bool connected = child < 6 && !(inputs & (1U << (5 - child)));
             if (connected) expectedLeds.push_back(child);
             startupOutput += "CONTINUITY child=" + std::to_string(child + 1) +
                              " connected=" + (connected ? "1\n" : "0\n");
@@ -49,14 +49,15 @@ void checkStartup(uint8_t inputs, bool initOk = true, bool readOk = true) {
     setup();
     onTestDelay = nullptr;
     assert(checkedLeds == expectedLeds.size() && testNow == checkedLeds * 200);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
     assert(interrupts[32] && interrupts[33]);
     assert(inputsReady);
     assert(Serial.output == startupOutput + "MODE mode=endless_chance\n");
     if (expectedLeds.empty()) {
         // 初期化時の全消灯以外に出力を書き込まない。
         for (const auto& call : mcpCalls) {
-            assert(call != "register=20 value=1" && call != "register=20 value=2" && call != "register=20 value=3");
+            if (call.find("register=20 ") == 0 || call.find("register=21 ") == 0)
+                assert(call == "register=20 value=0" || call == "register=21 value=0");
         }
     }
     assert(!continuity_inputs::isConnected(2) && !continuity_inputs::isConnected(255));
@@ -68,16 +69,16 @@ void checkStartup(uint8_t inputs, bool initOk = true, bool readOk = true) {
 
 int main() {
     checkStartup(0xFF);  // 未接続：点灯も待機もなし。
-    checkStartup(0xFE);  // 子機1のみ。
-    checkStartup(0xFD);  // 子機2のみ。
-    checkStartup(0xFC, false);  // 初期化失敗：状態不明は点灯しない。
-    checkStartup(0xFC, true, false);  // 読み取り失敗も点灯しない。
-    checkStartup(0xFC);  // 両方：1→2の順に計400 ms点灯。
+    checkStartup(0xDF);  // 子機1のみ。
+    checkStartup(0xEF);  // 子機2のみ。
+    checkStartup(0xCF, false);  // 初期化失敗：状態不明は点灯しない。
+    checkStartup(0xCF, true, false);  // 読み取り失敗も点灯しない。
+    checkStartup(0xCF);  // 両方：1→2の順に計400 ms点灯。
 
     testNow += 75;
     setInputLevel(33, LOW);
     loop();
     assert(Serial.output == "PRESS child=2 rank=1 elapsed_ms=75\n");
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
     std::cout << "Startup check integration tests passed\n";
 }

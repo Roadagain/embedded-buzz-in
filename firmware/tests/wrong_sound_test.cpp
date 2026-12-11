@@ -48,7 +48,7 @@ int main() {
     command('x');
     assert(Serial.output == "JUDGE result=wrong child=1 next_child=2\n");
     assert(buzzer_inputs::poll().ranking.count == 1);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
     assert(plays(4) == 2);
     const unsigned pressBefore = plays(2);
     const uint32_t promotedAt = testNow;
@@ -86,7 +86,7 @@ int main() {
     assert(plays(4) == beforeFirstOnly + 1);
     assert(Serial.output == "JUDGE result=wrong child=1 next_child=0\nRESET\n");
     assert(buzzer_inputs::poll().ranking.count == 0);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
     testNow += 1000;
     pump();
     assert(plays(2) == firstOnlyPress);

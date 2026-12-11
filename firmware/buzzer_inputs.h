@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "board_pins.h"
 
 namespace buzzer_inputs {
 
@@ -8,7 +9,7 @@ enum class Child : uint8_t { None = 0, One = 1, Two = 2 };
 enum class Command : uint8_t { None, Reset, Correct, Wrong, ToggleMode };
 enum class Mode : uint8_t { EndlessChance, FirstOnly };
 
-constexpr uint8_t CHILD_COUNT = 2;
+constexpr uint8_t CHILD_COUNT = board_pins::CHILD_COUNT;
 
 struct Press {
     Child child = Child::None;

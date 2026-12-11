@@ -41,12 +41,12 @@ void setup() {
     // 起動時に導通を確認できた子機のLEDだけを点灯する。点灯チェック終了後に入力割り込みを登録する。
     for (uint8_t child = 0; child < buzzer_inputs::CHILD_COUNT; ++child) {
         if (!continuity_inputs::isConnected(child)) continue;
-        if (!led_outputs::set(child == 0, child == 1)) {
+        if (!led_outputs::set(board_pins::expanderBit(child))) {
             Serial.println("ERROR led_startup_failed");
             return;
         }
         delay(STARTUP_LED_ON_MS);
-        if (!led_outputs::set(false, false)) {
+        if (!led_outputs::set(0)) {
             Serial.println("ERROR led_startup_failed");
             return;
         }
@@ -118,11 +118,12 @@ void loop() {
         firstPressedAt = wrongAt + WRONG_TRANSITION_MS;
     }
     const bool blinkOn = ((now - firstPressedAt) / BLINK_HALF_PERIOD_MS) % 2 == 0;
-    const bool oneOn = wrongTransition ? promotedChild == Child::One
-                                      : (first == Child::One && blinkOn) || second == Child::One;
-    const bool twoOn = wrongTransition ? promotedChild == Child::Two
-                                      : (first == Child::Two && blinkOn) || second == Child::Two;
-    if (!led_outputs::set(oneOn, twoOn)) {
+    const Child litFirst = wrongTransition ? promotedChild : (blinkOn ? first : Child::None);
+    uint16_t lights = 0;
+    if (litFirst != Child::None) lights |= board_pins::expanderBit(static_cast<uint8_t>(litFirst) - 1);
+    if (!wrongTransition && second != Child::None)
+        lights |= board_pins::expanderBit(static_cast<uint8_t>(second) - 1);
+    if (!led_outputs::set(lights)) {
         if (!ledWriteError) Serial.println("ERROR led_write_failed");
         ledWriteError = true;
     } else {

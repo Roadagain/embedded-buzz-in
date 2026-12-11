@@ -42,7 +42,7 @@ int main() {
         assert(plays(3) == before + 2);
         assert(Serial.output == "JUDGE result=correct child=1\nRESET\n");
         assert(buzzer_inputs::poll().ranking.count == 0);
-        assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+        assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
         command('o');
         command('o');
         assert(plays(3) == before + 4);

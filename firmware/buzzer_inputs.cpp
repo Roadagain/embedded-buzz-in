@@ -20,9 +20,9 @@ Mode mode = Mode::EndlessChance;
 
 class Button {
 public:
-    Button(uint8_t pin, Child child) : pin_(pin), child_(child) {}
-
-    void begin() {
+    void begin(uint8_t index) {
+        pin_ = board_pins::CHILD_PORTS[index].buttonGpio;
+        child_ = static_cast<Child>(index + 1);
         pinMode(pin_, INPUT_PULLUP);
         ready_ = digitalRead(pin_) == HIGH;
         released_ = false;
@@ -71,25 +71,22 @@ private:
         portEXIT_CRITICAL_ISR(&buttonMux);
     }
 
-    const uint8_t pin_;
-    const Child child_;
+    uint8_t pin_;
+    Child child_;
     // 着順の消去時や不正解時には初期化せず、ボタンの解放確認を維持する。
     bool ready_ = false;
     bool released_ = false;
     uint32_t releasedAtMs_ = 0;
 };
 
-// MCP23017のI²C（GPIO25/26）とともに3V3側のヘッダーへまとめる。
-Button childOne(32, Child::One);
-Button childTwo(33, Child::Two);
+Button buttons[CHILD_COUNT];
 
 }  // 無名名前空間
 
 void begin() {
     // 起動直後は入力受付開始を経過時間の起点にする。
     resetAtMs = millis();
-    childOne.begin();
-    childTwo.begin();
+    for (uint8_t index = 0; index < CHILD_COUNT; ++index) buttons[index].begin(index);
 }
 
 Snapshot poll(Command command) {
