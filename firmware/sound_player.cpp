@@ -1,12 +1,13 @@
 #include "sound_player.h"
+#include "board_pins.h"
 
 #include <Arduino.h>
 #include <DFRobotDFPlayerMini.h>
 
 namespace sound_player {
 namespace {
-constexpr int RX_PIN = 34;
-constexpr int TX_PIN = 14;
+constexpr int RX_PIN = board_pins::ESP_RX_FROM_DFPLAYER;
+constexpr int TX_PIN = board_pins::ESP_TX_TO_DFPLAYER;
 constexpr uint8_t VOLUME = 10;
 constexpr uint32_t ACK_TIMEOUT_MS = 500;
 constexpr uint32_t PROMOTION_DELAY_MS = 1000;

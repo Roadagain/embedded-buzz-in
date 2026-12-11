@@ -1,10 +1,11 @@
 #include "judgment_buttons.h"
+#include "board_pins.h"
 
 #include <Arduino.h>
 
 namespace judgment_buttons {
 namespace {
-constexpr uint8_t PINS[] = {27, 13};
+constexpr uint8_t PINS[] = {board_pins::CORRECT_BUTTON, board_pins::WRONG_BUTTON};
 constexpr uint32_t POLL_MS = 10;
 constexpr uint32_t STABLE_MS = 20;
 

@@ -20,38 +20,38 @@ void command(char value) { Serial.input.push_back(value); loop(); }
 void expectEmpty(Mode mode) {
     const auto input = buzzer_inputs::poll();
     assert(input.ranking.count == 0 && input.mode == mode);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
     assert(!wrongTransition);
 }
 
 int main() {
     setup();
     const uint32_t startedAt = testNow;
-    expect("BOOT\nCONTINUITY child=1 connected=0\nCONTINUITY child=2 connected=0\nMODE mode=endless_chance\n");
+    expect("BOOT\n" + continuityReport("0", "0", "0") + "MODE mode=endless_chance\n");
     // エンドレスチャンスの不正解では繰り上げ、経過時間の起点を維持する。
     testNow = startedAt + 100;
     press(32);
     press(33);
     loop();
     expect("PRESS child=1 rank=1 elapsed_ms=100\nPRESS child=2 rank=2 elapsed_ms=100\n");
-    assert(mcpLevels[0] == HIGH && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == HIGH && mcpLevels[4] == HIGH);
     release(32);
     release(33);
     tick(startedAt + 350);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
     command('x');
     expect("JUDGE result=wrong child=1 next_child=2\n");
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
     testNow = startedAt + 400;
     press(32);
     loop();
     expect("PRESS child=1 rank=2 elapsed_ms=400\n");
     release(32);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
     tick(startedAt + 1350);
-    assert(mcpLevels[0] == HIGH && mcpLevels[1] == HIGH);
+    assert(mcpLevels[5] == HIGH && mcpLevels[4] == HIGH);
     tick(startedAt + 1600);
-    assert(mcpLevels[0] == HIGH && mcpLevels[1] == LOW);
+    assert(mcpLevels[5] == HIGH && mcpLevels[4] == LOW);
     command('o');
     expect("JUDGE result=correct child=2\nRESET\n");
     expectEmpty(Mode::EndlessChance);
@@ -62,8 +62,8 @@ int main() {
     for (const bool reverse : {false, true}) {
         const uint8_t firstPin = reverse ? 33 : 32;
         const uint8_t secondPin = reverse ? 32 : 33;
-        const uint8_t firstLed = reverse ? 1 : 0;
-        const uint8_t secondLed = reverse ? 0 : 1;
+        const uint8_t firstLed = reverse ? 4 : 5;
+        const uint8_t secondLed = reverse ? 5 : 4;
         const std::string first = reverse ? "2" : "1";
         const std::string second = reverse ? "1" : "2";
         testNow += 100;

@@ -21,7 +21,7 @@ void command(char value) { Serial.input.push_back(value); loop(); }
 int main() {
     setup();
     const uint32_t startedAt = testNow;
-    expect("BOOT\nCONTINUITY child=1 connected=0\nCONTINUITY child=2 connected=0\nMODE mode=endless_chance\n");
+    expect("BOOT\n" + continuityReport("0", "0", "0") + "MODE mode=endless_chance\n");
     testNow = startedAt + 100;
     press(32);
     press(33);
@@ -32,7 +32,7 @@ int main() {
     tick(startedAt + 200);
     command('m');  // 改行なしで即実行し、LED・着順を消去する。
     expect("MODE mode=first_only\nRESET\n");
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
     const auto firstOnly = buzzer_inputs::poll();
     assert(firstOnly.mode == Mode::FirstOnly && firstOnly.ranking.count == 0);
     assert(!firstOnly.modeChanged && !firstOnly.resetNeeded);
@@ -73,9 +73,9 @@ int main() {
     tick(startedAt + 400);
     command('m');  // 繰り上がり待機も解除する。
     expect("MODE mode=first_only\nRESET\n");
-    assert(!wrongTransition && mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+    assert(!wrongTransition && mcpLevels[5] == LOW && mcpLevels[4] == LOW);
     tick(startedAt + 1500);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
 
     // 連続コマンドは1文字ずつ順番に処理し、CR・LFは無視する。
     Serial.input = {'m', 'm', '\r', '\n'};

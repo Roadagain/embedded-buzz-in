@@ -38,48 +38,48 @@ int main() {
     expectStopped("ERROR led_init_failed");
 
     mcpWriteResult = true;
-    continuityInputs = 0xFE;
+    continuityInputs = 0xDF;
     onTestDelay = [](uint32_t) { mcpWriteResult = false; };
     setup();
     onTestDelay = nullptr;
     expectStopped("ERROR led_startup_failed",
-                  "CONTINUITY child=1 connected=1\nCONTINUITY child=2 connected=0\n");
+                  continuityReport("1", "0", "0"));
 
     mcpWriteResult = true;
     continuityInputs = 0xFF;
     mcpCalls.clear();
     setup();
-    assert(Serial.output == "BOOT\nCONTINUITY child=1 connected=0\nCONTINUITY child=2 connected=0\nMODE mode=endless_chance\n");
+    assert(Serial.output == "BOOT\n" + continuityReport("0", "0", "0") + "MODE mode=endless_chance\n");
     Serial.output.clear();
     assert(inputsReady);
-    assert(wireSda == 25 && wireScl == 26 && wireTimeout == 10);
+    assert(wireSda == 21 && wireScl == 22 && wireTimeout == 10);
     assert(mcpAddress == 0x20 && mcpWire == &Wire);
-    assert(mcpRegisters[0x00] == 0x7C && mcpRegisters[0x01] == 0x7F);
+    assert(mcpRegisters[0x00] == 0x40 && mcpRegisters[0x01] == 0x40);
     assert(mcpRegisters[0x0A] == 0 && mcpRegisters[0x04] == 0 && mcpRegisters[0x05] == 0);
     assert(mcpRegisters[0x0C] == 0 && mcpRegisters[0x0D] == 0);
     // ラッチをLOWにしてから対象ピンを出力化する。
     auto latch = std::find(mcpCalls.begin(), mcpCalls.end(), "register=20 value=0");
-    auto direction = std::find(mcpCalls.begin(), mcpCalls.end(), "register=0 value=124");
+    auto direction = std::find(mcpCalls.begin(), mcpCalls.end(), "register=0 value=64");
     assert(latch != mcpCalls.end() && direction != mcpCalls.end() && latch < direction);
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
-    assert(levels[23] == HIGH && levels[16] == HIGH);  // 旧LEDピンは操作しない。
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
+    assert(levels[23] == HIGH && levels[16] == HIGH);
 
     const unsigned writes = mcpWriteCount;
     loop();
     loop();
     assert(mcpWriteCount == writes);  // 同じ状態をloopのたびに送信しない。
-    assert(led_outputs::set(true, false));
-    assert(mcpLevels[0] == HIGH && mcpLevels[1] == LOW);
-    assert(led_outputs::set(false, true));
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
+    assert(led_outputs::set(0x20));
+    assert(mcpLevels[5] == HIGH && mcpLevels[4] == LOW);
+    assert(led_outputs::set(0x10));
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
 
     mcpWriteResult = false;
-    assert(!led_outputs::set(true, true));
+    assert(!led_outputs::set(0x30));
     mcpWriteResult = true;
     // 失敗前と同じ要求でも、途中まで書き込まれた可能性があるので再送が必要。
-    assert(led_outputs::set(false, true));
-    assert(mcpLevels[0] == LOW && mcpLevels[1] == HIGH);
-    assert(led_outputs::set(false, false));
+    assert(led_outputs::set(0x10));
+    assert(mcpLevels[5] == LOW && mcpLevels[4] == HIGH);
+    assert(led_outputs::set(0));
 
     mcpWriteResult = false;
     setInputLevel(32, LOW);
@@ -91,22 +91,22 @@ int main() {
     assert(mcpWriteCount == beforeRetry + 1 && Serial.output.empty());
     mcpWriteResult = true;
     loop();
-    assert(!ledWriteError && mcpLevels[0] == HIGH && mcpLevels[1] == LOW);
+    assert(!ledWriteError && mcpLevels[5] == HIGH && mcpLevels[4] == LOW);
     const unsigned afterRecovery = mcpWriteCount;
     loop();
     assert(mcpWriteCount == afterRecovery && Serial.output.empty());
     // MCP23017に給電したままESP32だけ再起動するケース。
     // 以前の出力とBANK設定が残っていても消灯・再設定できる。
     for (uint8_t config : {0x00, 0xA0}) {
-        assert(led_outputs::set(true, true));
+        assert(led_outputs::set(0x30));
         mcpRegisters[0x0A] = config;
         assert(led_outputs::begin());
         assert(mcpRegisters[0x0A] == 0);
-        assert(mcpRegisters[0x00] == 0x7C && mcpRegisters[0x01] == 0x7F);
+        assert(mcpRegisters[0x00] == 0x40 && mcpRegisters[0x01] == 0x40);
         assert(mcpRegisters[0x14] == 0 && mcpRegisters[0x15] == 0);
-        assert(mcpLevels[0] == LOW && mcpLevels[1] == LOW);
+        assert(mcpLevels[5] == LOW && mcpLevels[4] == LOW);
         const unsigned afterBegin = mcpWriteCount;
-        assert(led_outputs::set(false, false) && mcpWriteCount == afterBegin);
+        assert(led_outputs::set(0) && mcpWriteCount == afterBegin);
     }
     std::cout << "LED output tests passed\n";
 }

@@ -3,17 +3,12 @@
 #include <Wire.h>
 
 #include "led_outputs.h"
+#include "board_pins.h"
 
 namespace led_outputs {
 namespace {
 
-// 3V3と同じ側のヘッダーに電源・GND・I²Cをまとめる。
-constexpr uint8_t SDA_PIN = 25;
-constexpr uint8_t SCL_PIN = 26;
 constexpr uint8_t ADDRESS = 0x20;
-constexpr uint8_t CHILD_ONE = 1U << 0;
-constexpr uint8_t CHILD_TWO = 1U << 1;
-
 // MCP23017のBANK=0のレジスタ。BusIOが返す転送結果で通信エラーを検出する。
 constexpr uint8_t IODIRA = 0x00;
 constexpr uint8_t IODIRB = 0x01;
@@ -33,7 +28,7 @@ bool writeRegister(uint8_t reg, uint8_t value) {
 }
 
 bool initialized = false;
-uint8_t lastOutput = 0;
+uint16_t lastOutput = 0;
 bool outputKnown = false;
 
 }  // namespace
@@ -41,7 +36,7 @@ bool outputKnown = false;
 bool begin() {
     initialized = false;
     outputKnown = false;
-    if (!Wire.begin(SDA_PIN, SCL_PIN)) {
+    if (!Wire.begin(board_pins::I2C_SDA, board_pins::I2C_SCL)) {
         return false;
     }
     Wire.setTimeOut(10);
@@ -52,9 +47,8 @@ bool begin() {
         !writeRegister(GPINTENA, 0) || !writeRegister(GPINTENB, 0) ||
         !writeRegister(GPPUA, 0) || !writeRegister(GPPUB, 0) ||
         !writeRegister(OLATA, 0) || !writeRegister(OLATB, 0) ||
-        // 消灯ラッチを設定してからGPA0/1を出力化する。
         // DS20001952Dに従い、出力専用のGPA7/GPB7もLOW出力にする。
-        !writeRegister(IODIRA, 0x7C) || !writeRegister(IODIRB, 0x7F)) {
+        !writeRegister(IODIRA, 0x40) || !writeRegister(IODIRB, 0x40)) {
         return false;
     }
     lastOutput = 0;
@@ -63,15 +57,14 @@ bool begin() {
     return true;
 }
 
-bool set(bool childOne, bool childTwo) {
+bool set(uint16_t output) {
     if (!initialized) {
         return false;
     }
-    const uint8_t output = (childOne ? CHILD_ONE : 0) | (childTwo ? CHILD_TWO : 0);
     if (outputKnown && output == lastOutput) {
         return true;
     }
-    if (!writeRegister(OLATA, output)) {
+    if (!writeRegister(OLATA, output & 0xFF) || !writeRegister(OLATB, output >> 8)) {
         // 書き込みが失敗してもラッチが書き換わった可能性があるため、旧状態に戻す場合も再送する。
         outputKnown = false;
         return false;
